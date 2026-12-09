@@ -1,23 +1,81 @@
 import { useEffect, useState } from "react";
-
+const API = import.meta.env.VITE_API_URL;
 function MyTrips() {
   const [trips, setTrips] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTrip, setSelectedTrip] = useState(null);
   const [editingTrip, setEditingTrip] = useState(false);
   const [editForm, setEditForm] = useState({});
-  useEffect(() => {
-    fetch("http://localhost:5000/api/trips")
-      .then((response) => response.json())
-      .then((data) => {
-        setTrips(data);
-        setLoading(false);
-      })
-      .catch((error) => {
-        console.error("Error fetching trips:", error);
-        setLoading(false);
-      });
-  }, []);
+ useEffect(() => {
+  fetch(`${API}/api/trips`)
+    .then((res) => {
+      if (!res.ok) throw new Error("Failed to fetch trips");
+      return res.json();
+    })
+    .then((data) => setTrips(data))
+    .catch((err) => console.error("Error fetching trips:", err))
+    .finally(() => setLoading(false));
+}, []);
+
+function startEditing() {
+  setEditForm({
+    destination: selectedTrip.destination || "",
+    startDate: selectedTrip.startDate?.slice(0, 10) || "",
+    endDate: selectedTrip.endDate?.slice(0, 10) || "",
+    budget: selectedTrip.budget ?? "",
+    travelers: selectedTrip.travelers ?? "",
+    interests: selectedTrip.interests?.join(", ") || "",
+  });
+
+  setEditingTrip(true);
+}
+
+async function saveTrip(event) {
+  event.preventDefault();
+
+  const updatedData = {
+    ...editForm,
+    budget: Number(editForm.budget),
+    travelers: Number(editForm.travelers),
+    interests: editForm.interests
+      .split(",")
+      .map((interest) => interest.trim())
+      .filter(Boolean),
+  };
+
+  try {
+    const response = await fetch(
+      `${API}/api/trips/${selectedTrip._id}`,
+      {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(updatedData),
+      }
+    );
+
+    if (!response.ok) {
+      throw new Error("Could not update trip");
+    }
+
+    const updatedTrip = await response.json();
+
+    setTrips((currentTrips) =>
+      currentTrips.map((trip) =>
+        trip._id === updatedTrip._id ? updatedTrip : trip
+      )
+    );
+
+    setSelectedTrip(updatedTrip);
+    setEditingTrip(false);
+
+  } catch (error) {
+    console.error("Error updating trip:", error);
+    alert("Could not update the trip. Please try again.");
+  }
+}
+
 
   async function deleteTrip(id) {
     if (!window.confirm("Are you sure you want to delete this trip?")) {
@@ -25,9 +83,10 @@ function MyTrips() {
     }
 
     try {
-      const response = await fetch(`http://localhost:5000/api/trips/${id}`, {
-        method: "DELETE",
-      });
+      const response = await fetch(`${API}/api/trips/${id}`, {
+  method: "DELETE",
+}); 
+      
 
       if (!response.ok) {
         throw new Error("Could not delete trip");
@@ -214,58 +273,10 @@ function MyTrips() {
     </section>
   );
 }
-function startEditing() {
-  setEditForm({
-    destination: selectedTrip.destination || "",
-    startDate: selectedTrip.startDate?.slice(0, 10) || "",
-    endDate: selectedTrip.endDate?.slice(0, 10) || "",
-    budget: selectedTrip.budget ?? "",
-    travelers: selectedTrip.travelers ?? "",
-    interests: selectedTrip.interests?.join(", ") || "",
-  });
-  setEditingTrip(true);
-}
 
-async function saveTrip(event) {
-  event.preventDefault();
 
-  const updatedData = {
-    ...editForm,
-    budget: Number(editForm.budget),
-    travelers: Number(editForm.travelers),
-    interests: editForm.interests
-      .split(",")
-      .map((interest) => interest.trim())
-      .filter(Boolean),
-  };
 
-  try {
-    const response = await fetch(
-      `http://localhost:5000/api/trips/${selectedTrip._id}`,
-      {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(updatedData),
-      }
-    );
 
-    if (!response.ok) {
-      throw new Error("Could not update trip");
-    }
-
-    const updatedTrip = await response.json();
-
-    setTrips((currentTrips) =>
-      currentTrips.map((trip) =>
-        trip._id === updatedTrip._id ? updatedTrip : trip
-      )
-    );
-    setSelectedTrip(updatedTrip);
-    setEditingTrip(false);
-  } catch (error) {
-    console.error("Error updating trip:", error);
-    alert("Could not update the trip. Please try again.");
-  }
-}
+ 
 
 export default MyTrips;
